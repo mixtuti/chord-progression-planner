@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>コード進行制作ツール</title>
+<style>
+    :root {
+        color-scheme: dark;
+        --bg: #101512;
+        --panel: #19211d;
+        --line: #34433a;
+        --green: #55ed8b;
+        --muted: #a7b9ae
+    }
+
+    * {
+        box-sizing: border-box
+    }
+
+    body {
+        margin: 0;
+        background: var(--bg);
+        color: #eef5ef;
+        font: 15px/1.6 system-ui, sans-serif
+    }
+
+    main {
+        max-width: 1250px;
+        margin: auto;
+        padding: 24px
+    }
+
+    h1 {
+        font-size: 26px;
+        margin: 0
+    }
+
+    h2 {
+        font-size: 17px;
+        margin: 0 0 12px
+    }
+
+    p {
+        margin: 5px 0 14px;
+        color: var(--muted)
+    }
+
+    section {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 18px;
+        margin: 14px 0
+    }
+
+    .grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 14px
+    }
+
+    .grid section {
+        margin: 0
+    }
+
+    .row {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        align-items: center
+    }
+
+    button,
+    input,
+    select,
+    textarea {
+        font: inherit;
+        color: inherit;
+        background: #101a14;
+        border: 1px solid var(--line);
+        border-radius: 7px;
+        padding: 8px 12px
+    }
+
+    button {
+        cursor: pointer
+    }
+
+    button:hover,
+    button:focus-visible {
+        border-color: var(--green)
+    }
+
+    button.active,
+    .primary {
+        background: var(--green);
+        color: #102019;
+        border-color: var(--green)
+    }
+
+    textarea {
+        width: 100%;
+        resize: vertical
+    }
+
+    label {
+        color: var(--muted)
+    }
+
+    small {
+        display: block;
+        color: var(--muted)
+    }
+
+    .tile {
+        min-width: 76px;
+        text-align: left
+    }
+
+    .tile strong {
+        font-size: 20px
+    }
+
+    .candidate {
+        display: inline-flex;
+        flex-direction: column;
+        text-align: left;
+        margin: 3px;
+        max-width: 100%
+    }
+
+    .error {
+        color: #ff9b9b
+    }
+
+    table {
+        width: 100%;
+        border-collapse: collapse
+    }
+
+    td,
+    th {
+        text-align: left;
+        padding: 7px;
+        border-bottom: 1px solid var(--line)
+    }
+
+    #patterns {
+        max-height: 420px;
+        overflow: auto
+    }
+
+    .pattern {
+        padding: 9px 0;
+        border-bottom: 1px solid var(--line)
+    }
+
+    .pattern button {
+        margin-left: 6px
+    }
+
+    #status {
+        min-height: 24px;
+        color: var(--green)
+    }
+
+    @media(max-width:760px) {
+        main {
+            padding: 12px
+        }
+
+        .grid {
+            grid-template-columns: 1fr
+        }
+    }
+
+    #currentPattern {
+        margin-top: 14px;
+        padding: 14px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: #101a14
+    }
+
+    .match-title {
+        color: var(--green);
+        font-size: 18px
+    }
+
+    .match-row {
+        padding: 7px 0;
+        border-bottom: 1px solid var(--line)
+    }
+</style>
+<main><small>MUSIC PRODUCTION UTILITIES / 01</small>
+    <h1>コード進行制作ツール <small style="display:inline">Ver.1.1</small></h1>
+    <p>コードを選び、響きを確かめながら進行を組み立てる。</p>
+    <section>
+        <div class="row"><label>Key <select id="key"></select></label><label>調性 <select id="mode">
+                    <option value="major">Major</option>
+                    <option value="minor">Minor</option>
+                </select></label><label>BPM <input id="bpm" type="number" min="20" max="400" value="120"
+                    style="width:90px"></label><label>移調先 <select id="target"></select></label><button
+                id="transpose">移調</button></div>
+        <p>Keyの変更は分析基準のみ変更します。移調ボタンはコードも移調します。</p><textarea id="input" rows="2"
+            placeholder="C G Am F / スペース区切り"></textarea>
+        <div id="error" class="error"></div>
+        <div id="tiles" class="row"></div>
+        <div id="currentPattern" aria-live="polite"></div>
+        <div class="row" style="margin-top:12px"><button id="play" class="primary">▶ 進行を試聴</button><button
+                id="stop">停止</button><button id="single">選択コード試聴</button><button id="left">←</button><button
+                id="right">→</button><button id="delete">削除</button><button id="undo">元に戻す</button><button
+                id="clear">クリア</button></div><small>試聴は1コードにつき4分音符4拍・簡易ボイシング。</small>
+    </section>
+    <div class="grid">
+        <section>
+            <h2>ダイアトニックコード</h2>
+            <div id="dia"></div>
+        </section>
+        <section>
+            <h2>次のコード候補</h2><small>登録パターン内の遷移頻度（実際の楽曲統計ではありません）</small>
+            <div id="next"></div>
+        </section>
+        <section>
+            <h2>代理コード（選択箇所を置換）</h2>
+            <div id="subs"></div>
+        </section>
+        <section>
+            <h2>自由発想コード</h2>
+            <div id="creative"></div>
+            <h2 style="margin-top:14px">ランダム候補 <button id="randomize">再抽選</button></h2>
+            <div id="random"></div>
+        </section>
+        <section>
+            <h2>進行分析</h2>
+            <div id="analysis"></div>
+            <div id="mood"></div>
+        </section>
+        <section>
+            <h2>使用統計</h2>
+            <div id="stats"></div>
+        </section>
+    </div>
+    <section>
+        <h2>コード進行パターン</h2>
+        <div class="row"><input id="search" placeholder="パターン検索"><button id="savepattern">現在の進行を登録</button><button
+                id="export">登録パターンJSON出力</button><label>JSON追加 <input id="import" type="file"
+                    accept=".json"></label><button id="share">URLコピー</button></div>
+        <small>旧形式のJSONはCメジャー基準として読み込みます。異なる基準のデータはkey・modeを指定してください。</small>
+        <div id="patterns"></div>
+    </section>
+    <div id="status" role="status"></div>
+</main>
+<script>
+    const builtin = [{ "name": "王道進行", "chords": ["C", "G", "Am", "F"], "key": "C", "mode": "major" }, { "name": "カノン進行", "chords": ["C", "G", "Am", "Em", "F", "C", "F", "G"], "key": "C", "mode": "major" }, { "name": "小室進行", "chords": ["Am", "F", "G", "C"], "key": "A", "mode": "minor" }, { "name": "爽やか進行", "chords": ["C", "Em", "F", "G"], "key": "C", "mode": "major" }, { "name": "循環コード", "chords": ["Dm7", "G7", "Cmaj7", "Am7"], "key": "C", "mode": "major" }, { "name": "丸サ進行", "chords": ["F", "G", "Em", "Am"], "key": "C", "mode": "major" }, { "name": "J-POP定番進行", "chords": ["Em", "G", "C", "D"], "key": "C", "mode": "major" }, { "name": "切ない進行", "chords": ["Am", "G", "F", "G"], "key": "A", "mode": "minor" }, { "name": "幻想的進行", "chords": ["C", "F", "G", "Em"], "key": "C", "mode": "major" }, { "name": "エモーショナル進行", "chords": ["C", "Am", "F", "G"], "key": "C", "mode": "major" }, { "name": "暗い雰囲気進行", "chords": ["Am", "F", "Dm", "E"], "key": "A", "mode": "minor" }, { "name": "ナチュラルマイナー進行", "chords": ["Am", "G", "F", "E"], "key": "A", "mode": "minor" }, { "name": "昭和歌謡進行", "chords": ["C", "Am", "D7", "G7"], "key": "C", "mode": "major" }, { "name": "レトロゲーム風", "chords": ["Dm", "Bb", "Gm", "A"], "key": "D", "mode": "minor" }, { "name": "ZUN進行", "chords": ["A#", "C", "Dm"], "key": "D", "mode": "minor" }, { "name": "泥酔", "chords": ["Dm", "C", "A#"], "key": "D", "mode": "minor" }, { "name": "じらし", "chords": ["A#", "C", "A#", "C", "Dm"], "key": "D", "mode": "minor" }, { "name": "ダーク神主", "chords": ["A#", "C", "C#dim"], "key": "D", "mode": "minor" }, { "name": "エンジェル神主", "chords": ["A#", "C", "D"], "key": "D", "mode": "minor" }, { "name": "昇竜拳", "chords": ["A#", "C", "E", "F#", "A#", "C", "Dm"], "key": "D", "mode": "minor" }, { "name": "どんでん返し", "chords": ["A#", "C", "G"], "key": "D", "mode": "minor" }, { "name": "四段流し", "chords": ["Dm", "C", "A#", "A"], "key": "D", "mode": "minor" }, { "name": "漸近線", "chords": ["Dm", "C", "F"], "key": "D", "mode": "minor" }, { "name": "博麗進行", "chords": ["Dm", "F", "Em", "A#", "C"], "key": "D", "mode": "minor" }, { "name": "十字軍進行", "chords": ["Dm", "A#", "C", "Am", "A#", "D", "G"], "key": "D", "mode": "minor" }];
+    const $ = id => document.getElementById(id), mod = n => (n % 12 + 12) % 12;
+    const names = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'], flat = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'], sharp = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+    const roots = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+    const qualities = { '': [0, 4, 7], m: [0, 3, 7], 7: [0, 4, 7, 10], maj7: [0, 4, 7, 11], m7: [0, 3, 7, 10], mMaj7: [0, 3, 7, 11], dim: [0, 3, 6], dim7: [0, 3, 6, 9], m7b5: [0, 3, 6, 10], aug: [0, 4, 8], sus2: [0, 2, 7], sus4: [0, 5, 7], '7sus4': [0, 5, 7, 10], add9: [0, 4, 7, 14], 6: [0, 4, 7, 9], m6: [0, 3, 7, 9], 9: [0, 4, 7, 10, 14], maj9: [0, 4, 7, 11, 14], m9: [0, 3, 7, 10, 14], 5: [0, 7] };
+    function pitch(s) { let m = /^([A-G])([#b]?)$/.exec(s); return m ? mod(roots[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0)) : null }
+    function parse(s) { s = s.replaceAll('♯', '#').replaceAll('♭', 'b').replaceAll('−', '-'); let m = /^([A-G][#b]?)([^/]*)(?:\/([A-G][#b]?))?$/.exec(s); if (!m) return null; let q = ({ M7: 'maj7', mM7: 'mMaj7', 'm7-5': 'm7b5', 'ø7': 'm7b5', '°': 'dim', '°7': 'dim7', '+': 'aug', 'Δ7': 'maj7', 'min': 'm' })[m[2]] ?? m[2]; if (!Object.hasOwn(qualities, q)) return null; return { root: pitch(m[1]), q, bass: m[3] ? pitch(m[3]) : null } }
+    function spell(n, k) { return (['F', 'Bb', 'Eb', 'Ab', 'Db', 'Gb'].includes(k) ? flat : sharp)[mod(n)] }
+    function trans(s, shift, k) { let c = parse(s); return c ? spell(c.root + shift, k) + c.q + (c.bass === null ? '' : '/' + spell(c.bass + shift, k)) : s }
+    function norm(s) { let c = parse(s); return c ? `${c.root}:${c.q}:${c.bass ?? ''}` : null }
+    function scale(mode) { return mode === 'minor' ? [0, 2, 3, 5, 7, 8, 10] : [0, 2, 4, 5, 7, 9, 11] }
+    function diatonic(k, mode, seventh = false) { let a = scale(mode); return a.map((r, i) => { let ints = [0, 2, 4, ...(seventh ? [6] : [])].map(j => mod(a[(i + j) % 7] - r)); let q = Object.keys(qualities).find(q => qualities[q].join() === ints.join()); return spell(pitch(k) + r, k) + (q ?? '') }) }
+    function info(s, k, mode) { let c = parse(s); if (!c) return ['?', '未対応']; let d = mod(c.root - pitch(k)), a = scale(mode), i = a.indexOf(d), roman = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'], chrom = ['I', '♭II', 'II', '♭III', 'III', 'IV', '♯IV', 'V', '♭VI', 'VI', '♭VII', 'VII']; let r = i < 0 ? chrom[d] : roman[i]; if (c.q.startsWith('m') && !c.q.startsWith('maj') || c.q.startsWith('dim')) r = r.toLowerCase(); let degree = r + c.q; let base = diatonic(k, mode).map(parse); let inScale = qualities[c.q].every(x => a.includes(mod(d + x))); let role = inScale && i >= 0 ? ['T', 'S', 'T系', 'S', 'D', 'T系', 'D系'][i] : 'ノンダイアトニック'; if (mode === 'minor' && d === 7 && ['', '7'].includes(c.q)) role = 'D（和声的短音階）'; else if (c.q === '7' && d !== 7) role = 'ドミナント7th（解決先候補 ' + spell(c.root + 5, k) + '）'; return [degree, role] }
+    let state = { key: 'C', mode: 'major', bpm: 120, text: '', custom: [] }; try { Object.assign(state, JSON.parse(localStorage.getItem('chord-planner-v1') || '{}')) } catch { }; let params = new URLSearchParams(location.search); if (params.has('chords')) state.text = params.get('chords').replaceAll('+', ' '); if (params.has('key') && pitch(params.get('key')) !== null) state.key = params.get('key'); if (['major', 'minor'].includes(params.get('mode'))) state.mode = params.get('mode');
+    for (let id of ['key', 'target']) for (let k of names) { let o = document.createElement('option'); o.value = o.textContent = k; $(id).append(o) } $('key').value = state.key; $('target').value = state.key; $('mode').value = state.mode; $('bpm').value = state.bpm; $('input').value = state.text; let selected = -1, history = [], random = [];
+    function tokens() { return $('input').value.trim().split(/[\s,|]+/).filter(Boolean) } function key() { return $('key').value } function mode() { return $('mode').value } function all() { return [...builtin, ...state.custom] } function set(a, i = a.length - 1) { history.push($('input').value); $('input').value = a.join(' '); selected = i; render() } function append(c) { let a = tokens(); a.push(c); set(a) } function replace(c) { let a = tokens(); if (selected >= 0) { a[selected] = c; set(a, selected) } } function el(tag, t, parent) { let e = document.createElement(tag); e.textContent = t; parent.append(e); return e } function button(parent, c, desc, fn) { let b = el('button', '', parent); b.className = 'candidate'; el('strong', c, b); if (desc) el('small', desc, b); b.onclick = fn; return b } function reset(id) { let e = $(id); e.replaceChildren(); return e } function note(t) { $('status').textContent = t }
+    function mapped(p) { let from = pitch(p.key ?? 'C'); return p.chords.map(c => trans(c, pitch(key()) - from, key())) } function eligible() { return all().filter(p => p.mode === mode()) }
+    // 登録パターンを現在の調または平行調に移調して比較する。
+    function detectPatterns(a, k, m, patterns) {
+        const actual = a.map(norm), results = []; if (!a.length || actual.some(x => !x)) return results;
+        const family = c => { let x = parse(c); if (!x) return ''; let q = x.q; return x.root + ':' + (q.startsWith('dim') || q === 'm7b5' ? 'dim' : q === 'aug' ? 'aug' : q.includes('sus') ? q : q.startsWith('m') && !q.startsWith('maj') ? 'minor' : 'major') };
+        for (const p of patterns) {
+            const relative = p.mode !== m, tonic = mod(pitch(k) + (relative ? (m === 'major' ? 9 : 3) : 0));
+            const b = p.chords.map(c => trans(c, tonic - pitch(p.key), k)), bn = b.map(norm), n = b.length; if (!n) continue;
+            const eq = (i, j) => actual[i] === bn[j]; let hit = null;
+            if (a.length >= n && a.length % n === 0 && actual.every((_, i) => eq(i, i % n))) hit = { rank: 0, label: a.length === n ? '完全一致' : '繰り返し ×' + a.length / n, detail: '全体' };
+            else {
+                let positions = []; for (let i = 0; i <= a.length - n; i++)if (bn.every((v, j) => v === actual[i + j])) positions.push(`${i + 1}～${i + n}番目`);
+                if (positions.length) hit = { rank: 1, label: '部分一致', detail: positions.join('、') };
+                else if (a.length === n && a.every((c, i) => family(c) === family(b[i]))) hit = { rank: 2, label: '派生候補', detail: 'ルート・基本和音の種類が一致（拡張音・ベース音は除外）' };
+                else if (a.length >= 2 && a.length < n && actual.every((_, i) => eq(i, i))) hit = { rank: 3, label: '入力途中', detail: `${a.length}/${n}コード一致` };
+            }
+            if (hit) results.push({ ...hit, name: p.name, chords: b, relative });
+        }
+        return results.sort((a, b) => a.rank - b.rank || Number(a.relative) - Number(b.relative));
+    }
+    function renderMatches(a) { const box = reset('currentPattern'); el('small', '現在のコード進行パターン', box); if (!a.length) { el('div', 'コードを入力すると判定します。', box); return } if (a.some(c => !parse(c))) { el('div', '未対応コードを修正すると判定できます。', box); return } const hits = detectPatterns(a, key(), mode(), all()); if (!hits.length) { el('strong', '登録パターンに一致なし', box); el('small', '独自の進行、または未登録のパターンです。', box); return } for (const h of hits) { let r = el('div', '', box); r.className = 'match-row'; let t = el('strong', h.name + ' — ' + h.label, r); t.className = 'match-title'; el('small', h.detail + (h.relative ? ' / 平行調基準' : '') + ' · ' + h.chords.join(' → '), r) } }
+    function render() {
+        let a = tokens(); selected = Math.min(selected, a.length - 1); if (selected < 0 && a.length) selected = a.length - 1; let current = a[selected], last = a.at(-1), bad = a.filter(c => !parse(c)); $('error').textContent = bad.length ? '未対応コード: ' + bad.join(', ') : ''; let tiles = reset('tiles'); a.forEach((c, i) => { let b = button(tiles, c, info(c, key(), mode()).join(' / '), () => { selected = i; render() }); b.classList.add('tile'); if (i === selected) b.classList.add('active') }); let dia = reset('dia'); for (let seventh of [false, true]) { el('small', seventh ? '四和音' : '三和音', dia); diatonic(key(), mode(), seventh).forEach(c => button(dia, c, info(c, key(), mode())[0], () => append(c))) } let next = reset('next'), counts = new Map(), total = 0; for (let p of eligible()) { let b = mapped(p); b.forEach((c, i) => { if (last && norm(last) && norm(c) === norm(last)) { let n = b[(i + 1) % b.length]; counts.set(n, (counts.get(n) || 0) + 1); total++ } }) } for (let [c, n] of [...counts].sort((a, b) => b[1] - a[1])) button(next, c, `${n}/${total} (${Math.round(n / total * 100)}%)`, () => append(c)); el('small', '和声機能からの候補', next); let ds = diatonic(key(), mode()), role = info(last || '', key(), mode())[1]; let ix = role.startsWith('D') ? [0, 5] : role === 'S' ? [4, 6] : [1, 3, 4]; ix.forEach(i => button(next, ds[i], info(ds[i], key(), mode())[1], () => append(ds[i])));
+        let subs = reset('subs'), cc = parse(current || ''); if (cc) { let pcs = c => new Set(qualities[c.q].map(x => mod(c.root + x))); let base = pcs(cc); let options = [...new Set([...ds, ...diatonic(key(), mode(), true)])].filter(c => norm(c) !== norm(current)).map(c => [c, [...pcs(parse(c))].filter(x => base.has(x)).length]).filter(x => x[1] >= 2).sort((a, b) => b[1] - a[1]); options.slice(0, 8).forEach(([c, n]) => button(subs, c, `共通音 ${n} / ${info(c, key(), mode())[1]}`, () => replace(c))) } else el('small', 'コードを選択してください', subs);
+        let cr = reset('creative'); let k = pitch(key()); let ideas = mode() === 'major' ? [[8, '', '同主短調から借用'], [10, '', '同主短調から借用'], [5, 'm', 'サブドミナントマイナー'], [4, '7', 'viへのドミナント'], [2, '7', 'Vへのドミナント']] : [[0, '', '同主長調の主和音'], [5, '', 'ドリアン的な色彩'], [7, '7', '和声的短音階のV7'], [2, '7', 'Vへのドミナント'], [1, '', 'ナポリの和音候補']]; ideas.forEach(([r, q, t]) => { let c = spell(k + r, key()) + q; button(cr, c, t, () => append(c)) }); let rr = reset('random'); random.forEach(c => button(rr, c, '追加', () => append(c)));
+        let an = reset('analysis'), stats = reset('stats'), counts2 = new Map(), scores = []; a.forEach(c => { let x = parse(c); el('div', c + ' · ' + info(c, key(), mode()).join(' / ') + (x ? ' · ' + qualities[x.q].map(n => spell(x.root + n, key())).join(' ') : ''), an); let id = norm(c) || c; let v = counts2.get(id) || [c, 0]; v[1]++; counts2.set(id, v); if (x) scores.push(x.q.startsWith('dim') || x.q === 'm7b5' ? -2 : x.q.startsWith('m') && !x.q.startsWith('maj') ? -1 : ['', 'maj7', 'add9', '6', 'maj9'].includes(x.q) ? 1 : 0) }); $('mood').textContent = scores.length ? '明暗参考値 ' + (scores.reduce((x, y) => x + y, 0) / scores.length).toFixed(2) + '（コード品質のみ・主観的指標）' : ''; for (let [c, n] of [...counts2.values()].sort((a, b) => b[1] - a[1])) el('div', `${c} — ${n}回 / ${(100 * n / a.length).toFixed(1)}%`, stats); renderMatches(a); state.key = key(); state.mode = mode(); state.bpm = $('bpm').value; state.text = $('input').value; try { localStorage.setItem('chord-planner-v1', JSON.stringify(state)) } catch { }; renderPatterns()
+    }
+    function renderPatterns() { let box = reset('patterns'), q = $('search').value.toLowerCase(); all().filter(p => (p.name + ' ' + p.chords.join(' ')).toLowerCase().includes(q)).forEach(p => { let r = el('div', '', box); r.className = 'pattern'; el('strong', p.name, r); el('small', `${p.key} ${p.mode} · ${p.chords.join(' → ')} / 移調: ${mapped(p).join(' → ')}`, r); button(r, '追加', '', () => set([...tokens(), ...mapped(p)])); button(r, '置換', '', () => set(mapped(p))); if (state.custom.includes(p)) button(r, '登録削除', '', () => { state.custom = state.custom.filter(x => x !== p); render() }) }) }
+    function reroll() { let pool = [...diatonic(key(), mode()), ...diatonic(key(), mode(), true)], out = new Set(); while (out.size < 4) out.add(pool[Math.floor(Math.random() * pool.length)]); out.add(spell(Math.floor(Math.random() * 12), key()) + Object.keys(qualities)[Math.floor(Math.random() * Object.keys(qualities).length)]); random = [...out]; render() }
+    $('input').oninput = () => { selected = tokens().length - 1; render() }; $('key').onchange = () => { $('target').value = key(); reroll() }; $('mode').onchange = reroll; $('bpm').onchange = render; $('search').oninput = renderPatterns; $('randomize').onclick = reroll; $('transpose').onclick = () => { let k = $('target').value, a = tokens(); if (a.some(c => !parse(c))) return note('未対応コードを修正してください'); let shift = pitch(k) - pitch(key()); $('key').value = k; set(a.map(c => trans(c, shift, k)), selected); reroll() }; $('delete').onclick = () => { let a = tokens(); if (selected >= 0) { a.splice(selected, 1); set(a, selected) } }; for (let [id, d] of [['left', -1], ['right', 1]]) $(id).onclick = () => { let a = tokens(), j = selected + d; if (selected >= 0 && j >= 0 && j < a.length) { [a[j], a[selected]] = [a[selected], a[j]]; set(a, j) } }; $('clear').onclick = () => set([]); $('undo').onclick = () => { if (history.length) { $('input').value = history.pop(); selected = tokens().length - 1; render() } };
+    $('savepattern').onclick = () => { let a = tokens(); if (!a.length || a.some(c => !parse(c))) return note('有効なコード進行を入力してください'); let n = prompt('進行名'); if (n?.trim()) { state.custom.push({ name: n.trim(), chords: a, key: key(), mode: mode() }); render() } }; $('export').onclick = () => { let u = URL.createObjectURL(new Blob([JSON.stringify(state.custom, null, 2)], { type: 'application/json' })), a = document.createElement('a'); a.href = u; a.download = 'chord-patterns.json'; a.click(); setTimeout(() => URL.revokeObjectURL(u), 1000) }; $('import').onchange = async () => { try { let a = JSON.parse(await $('import').files[0].text()); if (!Array.isArray(a) || a.some(p => !p || typeof p.name !== 'string' || !Array.isArray(p.chords) || !p.chords.length || p.chords.some(c => typeof c !== 'string' || !parse(c)) || pitch(p.key ?? 'C') === null || !['major', 'minor'].includes(p.mode ?? 'major'))) throw Error('形式またはコードが不正'); state.custom.push(...a.map(p => ({ name: p.name, chords: p.chords, key: p.key ?? 'C', mode: p.mode ?? 'major' }))); render(); note(a.length + '件追加') } catch (e) { note('読込失敗: ' + e.message) } $('import').value = '' }; $('share').onclick = async () => { let u = new URL(location.href); u.search = new URLSearchParams({ key: key(), mode: mode(), chords: tokens().join(' ') }); try { await navigator.clipboard.writeText(u.href); note('URLをコピーしました（ローカルファイルのパスは他のPCでは使用できません）') } catch { prompt('URLをコピー', u.href) } };
+    let ctx, voices = []; function stop() { voices.forEach(o => { try { o.stop() } catch { } }); voices = [] } async function play(a) { stop(); if (!a.length || a.some(c => !parse(c))) return note('有効なコードを選択してください'); let bpm = Number($('bpm').value); if (!(bpm >= 20 && bpm <= 400)) return note('BPMは20〜400で指定'); try { ctx ??= new (window.AudioContext || window.webkitAudioContext)(); await ctx.resume(); let len = 240 / bpm, start = ctx.currentTime + .05; a.forEach((s, i) => { let c = parse(s), notes = qualities[c.q].map(n => 60 + c.root + n); if (c.bass !== null) notes.unshift(48 + c.bass); notes.forEach(n => { let o = ctx.createOscillator(), g = ctx.createGain(), t = start + i * len; o.type = 'triangle'; o.frequency.value = 440 * 2 ** ((n - 69) / 12); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.13 / notes.length, t + .02); g.gain.setValueAtTime(.13 / notes.length, t + len * .8); g.gain.linearRampToValueAtTime(0, t + len * .98); o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + len); voices.push(o); o.onended = () => { o.disconnect(); g.disconnect(); voices = voices.filter(v => v !== o) } }) }) } catch (e) { note('試聴できません: ' + e.message) } } $('play').onclick = () => play(tokens()); $('single').onclick = () => play(tokens().slice(selected, selected + 1)); $('stop').onclick = stop; reroll();
+</script>
+
+</html>
